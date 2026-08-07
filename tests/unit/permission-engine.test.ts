@@ -29,7 +29,13 @@ describe('Permission Engine & Scope Security', () => {
   it('correctly matches eTLD+1 site patterns', () => {
     expect(matchSitePattern('https://example.com', 'https://example.com')).toBe(true);
     expect(matchSitePattern('*.example.com', 'https://sub.example.com')).toBe(true);
+    expect(matchSitePattern('*.example.com', 'https://example.com')).toBe(true);
     expect(matchSitePattern('https://example.com', 'https://other.com')).toBe(false);
+
+    // Security test: Host suffix matching bypass prevention
+    expect(matchSitePattern('*.example.com', 'https://fake-example.com')).toBe(false);
+    expect(matchSitePattern('*.example.com', 'https://attacker-example.com')).toBe(false);
+    expect(matchSitePattern('*.example.com', 'https://not-example.com')).toBe(false);
   });
 
   it('blocks tool calls when no active grant exists', async () => {
