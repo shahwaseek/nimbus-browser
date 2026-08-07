@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Nimbus Browser</string>
+    <string name="explore_mode">Explore</string>
+    <string name="assist_mode">Assist</string>
+    <string name="execute_mode">Execute</string>
+    <string name="approval_required">Human Approval Required</string>
+    <string name="approval_subtitle">Irreversible action requested by AI Agent</string>
+    <string name="approve">Approve Action</string>
+    <string name="deny">Deny &amp; Cancel</string>
+</resources>

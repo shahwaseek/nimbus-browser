@@ -1,0 +1,13 @@
+# Build outputs
+.gradle/
+build/
+app/build/
+
+# Local configuration
+local.properties
+.navigation/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+.DS_Store
