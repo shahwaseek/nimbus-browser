@@ -65,12 +65,14 @@ RULES:
     VALUES (?, ?, 'planning', ?, ?, 20, 600000)
   `).run(taskId, goalText, mode, now);
 
+  const insertStepStmt = db.prepare(`
+    INSERT INTO plan_steps (id, task_id, sequence, agent_type, action_description, risk_tier, required_scope, status, input_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+  `);
+
   for (const step of validatedPlan.steps) {
     const stepId = cryptoNative.randomUUID();
-    db.prepare(`
-      INSERT INTO plan_steps (id, task_id, sequence, agent_type, action_description, risk_tier, required_scope, status, input_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
-    `).run(
+    insertStepStmt.run(
       stepId,
       taskId,
       step.sequence,

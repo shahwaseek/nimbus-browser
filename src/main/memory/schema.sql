@@ -186,3 +186,4 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   called_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_llm_calls_task ON llm_calls(task_id);
+CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at);

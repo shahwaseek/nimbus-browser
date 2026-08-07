@@ -8,11 +8,20 @@ export function getRiskTierForTool(toolName: string) {
   return 'irreversible'; // Default safe fallback
 }
 
+const originCache = new Map<string, string>();
+const hostCache = new Map<string, string>();
+
 export function extractOrigin(urlStr: string): string {
+  const cached = originCache.get(urlStr);
+  if (cached !== undefined) return cached;
+
   try {
     const url = new URL(urlStr);
-    return url.origin;
+    const origin = url.origin;
+    originCache.set(urlStr, origin);
+    return origin;
   } catch {
+    originCache.set(urlStr, urlStr);
     return urlStr;
   }
 }
@@ -28,7 +37,11 @@ export function matchSitePattern(sitePattern: string, targetSite: string): boole
   if (patternOrigin.startsWith('*.')) {
     const domain = patternOrigin.slice(2);
     try {
-      const targetHost = new URL(targetOrigin).hostname;
+      let targetHost = hostCache.get(targetOrigin);
+      if (targetHost === undefined) {
+        targetHost = new URL(targetOrigin).hostname;
+        hostCache.set(targetOrigin, targetHost);
+      }
       return targetHost.endsWith(domain);
     } catch {
       return false;
