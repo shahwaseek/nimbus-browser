@@ -24,12 +24,12 @@ export function matchSitePattern(sitePattern: string, targetSite: string): boole
   
   if (patternOrigin === targetOrigin) return true;
 
-  // eTLD+1 wildcard matching, e.g., *.example.com matching sub.example.com
+  // eTLD+1 wildcard matching, e.g., *.example.com matching sub.example.com and example.com
   if (patternOrigin.startsWith('*.')) {
     const domain = patternOrigin.slice(2);
     try {
       const targetHost = new URL(targetOrigin).hostname;
-      return targetHost.endsWith(domain);
+      return targetHost === domain || targetHost.endsWith('.' + domain);
     } catch {
       return false;
     }
