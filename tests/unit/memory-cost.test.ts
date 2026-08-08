@@ -64,4 +64,20 @@ describe('Phase 5: Memory System & LLM Cost Meter Guardrails', () => {
     expect(row.summary).toBe('Booking checkout flow has 3 steps');
     expect(row.relevance_score).toBe(1.0);
   });
+
+  it('Verifies optimized indices exist in the database', () => {
+    const db = getDb();
+    const indexes = db.prepare(`SELECT name, sql FROM sqlite_master WHERE type = 'index'`).all() as any[];
+
+    const idxLlmCalls = indexes.find(idx => idx.name === 'idx_llm_calls_called_at');
+    expect(idxLlmCalls).toBeDefined();
+    expect(idxLlmCalls.sql).toContain('called_at');
+    expect(idxLlmCalls.sql).toContain('cost_usd');
+
+    const idxGrants = indexes.find(idx => idx.name === 'idx_grants_lookup');
+    expect(idxGrants).toBeDefined();
+    expect(idxGrants.sql).toContain('agent_type');
+    expect(idxGrants.sql).toContain('permission_type');
+    expect(idxGrants.sql).toContain('site_pattern');
+  });
 });
