@@ -24,6 +24,21 @@ export function getDb(): Database.Database {
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
 
+  // Programmatic migration for optimized index column layouts (avoiding DROP INDEX overhead on every launch)
+  try {
+    const info = dbInstance.pragma("index_info(idx_grants_lookup)") as Array<{ name: string }>;
+    if (info && info.length > 1) {
+      // Old index layout: (agent_type, site_pattern, permission_type)
+      // New index layout: (agent_type, permission_type, site_pattern)
+      // If the second column is still 'site_pattern', we drop the old index so it gets recreated.
+      if (info[1] && info[1].name === 'site_pattern') {
+        dbInstance.exec("DROP INDEX IF EXISTS idx_grants_lookup;");
+      }
+    }
+  } catch {
+    // Fail silently if table or index doesn't exist yet
+  }
+
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
   if (fs.existsSync(schemaPath)) {

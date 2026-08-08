@@ -100,7 +100,7 @@ CREATE TABLE IF NOT EXISTS permission_grants (
   revoked_at    INTEGER,
   granted_via_task_id TEXT REFERENCES tasks(id)
 );
-CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, site_pattern, permission_type)
+CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
   WHERE revoked_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS approval_decisions (
@@ -186,3 +186,6 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   called_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_llm_calls_task ON llm_calls(task_id);
+
+-- Optimized covering index for cost caps
+CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
