@@ -43,6 +43,9 @@ export function getMonthlySpend(): number {
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
+  // Fully optimized via 'idx_llm_calls_called_at' covering index on (called_at, cost_usd).
+  // SQLite performs a fast O(log N) covering index scan on the B-tree and sums cost_usd
+  // directly from the index nodes, entirely avoiding loading table data blocks.
   const row = db.prepare(`
     SELECT SUM(cost_usd) as total FROM llm_calls WHERE called_at >= ?
   `).get(startOfMonth.getTime()) as { total: number | null };

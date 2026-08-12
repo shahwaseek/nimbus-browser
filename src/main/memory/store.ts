@@ -24,6 +24,42 @@ export function getDb(): Database.Database {
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
 
+  // Verify and migrate database indexes to optimized layouts if needed.
+  // In SQLite, 'CREATE INDEX IF NOT EXISTS' does not update column ordering or layout
+  // if an index with the same name already exists. Querying PRAGMA index_info
+  // allows us to avoid the startup overhead of dropping and recreating indexes
+  // on every single application launch, while still ensuring they are migrated when needed.
+  try {
+    interface IndexColumnInfo {
+      seqno: number;
+      cid: number;
+      name: string;
+    }
+
+    // 1. Check idx_grants_lookup: expects ['agent_type', 'permission_type', 'site_pattern']
+    const currentGrantsLookup = dbInstance.pragma('index_info(idx_grants_lookup)') as IndexColumnInfo[];
+    const expectedGrantsCols = ['agent_type', 'permission_type', 'site_pattern'];
+    const hasValidGrantsLookup = currentGrantsLookup.length === expectedGrantsCols.length &&
+      currentGrantsLookup.every((col, i) => col.name === expectedGrantsCols[i]);
+
+    if (!hasValidGrantsLookup) {
+      dbInstance.exec('DROP INDEX IF EXISTS idx_grants_lookup');
+    }
+
+    // 2. Check idx_llm_calls_called_at: expects ['called_at', 'cost_usd']
+    const currentLlmCallsCalledAt = dbInstance.pragma('index_info(idx_llm_calls_called_at)') as IndexColumnInfo[];
+    const expectedLlmCols = ['called_at', 'cost_usd'];
+    const hasValidLlmCalls = currentLlmCallsCalledAt.length === expectedLlmCols.length &&
+      currentLlmCallsCalledAt.every((col, i) => col.name === expectedLlmCols[i]);
+
+    if (!hasValidLlmCalls) {
+      dbInstance.exec('DROP INDEX IF EXISTS idx_llm_calls_called_at');
+    }
+  } catch (err) {
+    // Fail-safe: log migration error and continue with startup
+    console.error('Failed to verify or migrate database indexes:', err);
+  }
+
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
   if (fs.existsSync(schemaPath)) {
@@ -62,6 +98,8 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, agent_type TEXT NOT NULL, site_pattern TEXT NOT NULL, permission_type TEXT NOT NULL,
         scope TEXT NOT NULL, granted_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER, granted_via_task_id TEXT
       );
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+        WHERE revoked_at IS NULL;
       CREATE TABLE IF NOT EXISTS approval_decisions (
         id TEXT PRIMARY KEY, plan_step_id TEXT NOT NULL, action_summary TEXT NOT NULL, decision TEXT NOT NULL,
         decided_at INTEGER NOT NULL, self_check_passed INTEGER NOT NULL, self_check_note TEXT
@@ -85,6 +123,7 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, task_id TEXT, plan_step_id TEXT, route TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, latency_ms INTEGER, called_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
     `);
   }
 
