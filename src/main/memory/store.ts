@@ -24,6 +24,21 @@ export function getDb(): Database.Database {
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
 
+  // Programmatically check and drop the outdated/incorrectly ordered idx_grants_lookup index
+  // using PRAGMA index_info prior to recreate, avoiding startup drop overhead on every launch.
+  try {
+    const indexInfo = dbInstance.pragma('index_info(idx_grants_lookup)') as any[];
+    if (indexInfo && indexInfo.length > 0) {
+      const columnNames = indexInfo.map(col => col.name).join(',');
+      // Correct optimized column ordering: agent_type, permission_type, site_pattern
+      if (columnNames !== 'agent_type,permission_type,site_pattern') {
+        dbInstance.exec('DROP INDEX IF EXISTS idx_grants_lookup');
+      }
+    }
+  } catch (err) {
+    // Index may not exist yet, which is fine
+  }
+
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
   if (fs.existsSync(schemaPath)) {
@@ -85,6 +100,9 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, task_id TEXT, plan_step_id TEXT, route TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, latency_ms INTEGER, called_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+        WHERE revoked_at IS NULL;
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
     `);
   }
 
