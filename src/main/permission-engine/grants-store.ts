@@ -65,6 +65,9 @@ export function findActiveGrant(
   const db = getDb();
   const now = Date.now();
 
+  // Fully optimized by utilizing 'idx_grants_lookup' indexed on (agent_type, permission_type, site_pattern).
+  // This allows SQLite to perform an extremely fast direct index seek to evaluate exact matches on
+  // both agent_type and permission_type, filtering at the database engine level before in-memory pattern matching is run.
   const rows = db.prepare(`
     SELECT * FROM permission_grants
     WHERE agent_type = ? AND permission_type = ? AND revoked_at IS NULL

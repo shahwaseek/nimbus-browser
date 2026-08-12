@@ -4,7 +4,7 @@ import { AddressBar } from './components/chrome/AddressBar';
 import { Sidebar } from './components/sidebar/Sidebar';
 import { ApprovalModal } from './components/approval/ApprovalModal';
 import { useTabStore } from './stores/useTabStore';
-import { ApprovalRequestPayload } from '../shared/types';
+import { ApprovalRequestPayload, TabInfo } from '../shared/types';
 
 export const App: React.FC = () => {
   const { setTabs } = useTabStore();
@@ -13,7 +13,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     // Listen to tab updates from Electron main process
     if ((window as any).nimbus?.onTabsUpdated) {
-      const unsubscribe = (window as any).nimbus.onTabsUpdated((tabs) => {
+      const unsubscribe = (window as any).nimbus.onTabsUpdated((tabs: TabInfo[]) => {
         setTabs(tabs);
       });
       return unsubscribe;
@@ -23,7 +23,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     // Listen for human approval requests
     if ((window as any).nimbus?.onApprovalRequested) {
-      const unsubscribe = (window as any).nimbus.onApprovalRequested((req) => {
+      const unsubscribe = (window as any).nimbus.onApprovalRequested((req: ApprovalRequestPayload) => {
         setApprovalReq(req);
       });
       return unsubscribe;
