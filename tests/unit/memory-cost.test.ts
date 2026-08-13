@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { cryptoNative } from '../../src/main/memory/crypto';
 import { recordLlmCall, getMonthlySpend, isCostCapExceeded } from '../../src/main/llm-router/cost-meter';
-import { getDb } from '../../src/main/memory/store';
+import { getDb, verifyAndMigrateIndexes } from '../../src/main/memory/store';
 
 describe('Phase 5: Memory System & LLM Cost Meter Guardrails', () => {
   beforeEach(() => {
@@ -63,5 +63,34 @@ describe('Phase 5: Memory System & LLM Cost Meter Guardrails', () => {
     const row = db.prepare(`SELECT * FROM website_memory WHERE site_origin = 'https://airline.com'`).get() as any;
     expect(row.summary).toBe('Booking checkout flow has 3 steps');
     expect(row.relevance_score).toBe(1.0);
+  });
+
+  it('Verifies and migrates database indexes when layout is incorrect', () => {
+    const db = getDb();
+
+    // 1. Drop existing indexes to set up test state
+    db.exec(`DROP INDEX IF EXISTS idx_grants_lookup`);
+    db.exec(`DROP INDEX IF EXISTS idx_llm_calls_called_at`);
+
+    // 2. Create the indexes with incorrect/non-optimal layout
+    db.exec(`CREATE INDEX idx_grants_lookup ON permission_grants(site_pattern, agent_type, permission_type)`);
+    db.exec(`CREATE INDEX idx_llm_calls_called_at ON llm_calls(cost_usd, called_at)`);
+
+    // Verify index_info returns the wrong layout initially
+    const initialGrantsLayout = (db.pragma("index_info(idx_grants_lookup)") as any[]).map(r => r.name);
+    expect(initialGrantsLayout).toEqual(['site_pattern', 'agent_type', 'permission_type']);
+
+    const initialLlmLayout = (db.pragma("index_info(idx_llm_calls_called_at)") as any[]).map(r => r.name);
+    expect(initialLlmLayout).toEqual(['cost_usd', 'called_at']);
+
+    // 3. Call verifyAndMigrateIndexes
+    verifyAndMigrateIndexes(db);
+
+    // 4. Verify they have been migrated to the correct layouts
+    const finalGrantsLayout = (db.pragma("index_info(idx_grants_lookup)") as any[]).map(r => r.name);
+    expect(finalGrantsLayout).toEqual(['agent_type', 'permission_type', 'site_pattern']);
+
+    const finalLlmLayout = (db.pragma("index_info(idx_llm_calls_called_at)") as any[]).map(r => r.name);
+    expect(finalLlmLayout).toEqual(['called_at', 'cost_usd']);
   });
 });
