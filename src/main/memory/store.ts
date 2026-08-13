@@ -88,5 +88,46 @@ export function getDb(): Database.Database {
     `);
   }
 
+  // Verify and migrate index structures to optimized column layouts if needed
+  verifyAndMigrateIndexes(dbInstance);
+
   return dbInstance;
+}
+
+/**
+ * Checks existing indexes and recreates them only if their column layout differs or is missing.
+ * This avoids dropping and recreating SQLite indexes on every startup, preventing unnecessary overhead.
+ */
+export function verifyAndMigrateIndexes(db: Database.Database): void {
+  // Check idx_grants_lookup
+  const grantsLookupInfo = db.pragma("index_info(idx_grants_lookup)") as Array<{ name: string }>;
+  const expectedGrantsLayout = ['agent_type', 'permission_type', 'site_pattern'];
+  const actualGrantsLayout = grantsLookupInfo.map(info => info.name);
+
+  const grantsLayoutMatches =
+    actualGrantsLayout.length === expectedGrantsLayout.length &&
+    actualGrantsLayout.every((val, index) => val === expectedGrantsLayout[index]);
+
+  if (grantsLookupInfo.length > 0 && !grantsLayoutMatches) {
+    db.exec("DROP INDEX IF EXISTS idx_grants_lookup");
+  }
+
+  // Check idx_llm_calls_called_at
+  const llmCallsInfo = db.pragma("index_info(idx_llm_calls_called_at)") as Array<{ name: string }>;
+  const expectedLlmLayout = ['called_at', 'cost_usd'];
+  const actualLlmLayout = llmCallsInfo.map(info => info.name);
+
+  const llmLayoutMatches =
+    actualLlmLayout.length === expectedLlmLayout.length &&
+    actualLlmLayout.every((val, index) => val === expectedLlmLayout[index]);
+
+  if (llmCallsInfo.length > 0 && !llmLayoutMatches) {
+    db.exec("DROP INDEX IF EXISTS idx_llm_calls_called_at");
+  }
+
+  // Programmatically guarantee optimized indexes exist with the correct column layouts
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern) WHERE revoked_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
+  `);
 }
