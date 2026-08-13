@@ -4,6 +4,38 @@ import fs from 'fs';
 
 let dbInstance: Database.Database | null = null;
 
+function migrateIndexesIfNeeded(db: Database.Database): void {
+  // Check idx_grants_lookup columns
+  try {
+    const grantsInfo = db.pragma("index_info(idx_grants_lookup)") as Array<{ name: string }>;
+    if (grantsInfo && grantsInfo.length > 0) {
+      const columns = grantsInfo.map(c => c.name);
+      const expected = ['agent_type', 'permission_type', 'site_pattern'];
+      const matches = columns.length === expected.length && columns.every((col, i) => col === expected[i]);
+      if (!matches) {
+        db.exec("DROP INDEX IF EXISTS idx_grants_lookup;");
+      }
+    }
+  } catch (err) {
+    // fine
+  }
+
+  // Check idx_llm_calls_called_at columns
+  try {
+    const callsInfo = db.pragma("index_info(idx_llm_calls_called_at)") as Array<{ name: string }>;
+    if (callsInfo && callsInfo.length > 0) {
+      const columns = callsInfo.map(c => c.name);
+      const expected = ['called_at', 'cost_usd'];
+      const matches = columns.length === expected.length && columns.every((col, i) => col === expected[i]);
+      if (!matches) {
+        db.exec("DROP INDEX IF EXISTS idx_llm_calls_called_at;");
+      }
+    }
+  } catch (err) {
+    // fine
+  }
+}
+
 export function getDb(): Database.Database {
   if (dbInstance) return dbInstance;
 
@@ -23,6 +55,9 @@ export function getDb(): Database.Database {
   dbInstance = new Database(dbPath);
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
+
+  // Migrate indexes programmatically if needed
+  migrateIndexesIfNeeded(dbInstance);
 
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
@@ -62,6 +97,7 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, agent_type TEXT NOT NULL, site_pattern TEXT NOT NULL, permission_type TEXT NOT NULL,
         scope TEXT NOT NULL, granted_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER, granted_via_task_id TEXT
       );
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern) WHERE revoked_at IS NULL;
       CREATE TABLE IF NOT EXISTS approval_decisions (
         id TEXT PRIMARY KEY, plan_step_id TEXT NOT NULL, action_summary TEXT NOT NULL, decision TEXT NOT NULL,
         decided_at INTEGER NOT NULL, self_check_passed INTEGER NOT NULL, self_check_note TEXT
@@ -85,6 +121,7 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, task_id TEXT, plan_step_id TEXT, route TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, latency_ms INTEGER, called_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
     `);
   }
 
