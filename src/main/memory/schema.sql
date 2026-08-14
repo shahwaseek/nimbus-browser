@@ -100,7 +100,10 @@ CREATE TABLE IF NOT EXISTS permission_grants (
   revoked_at    INTEGER,
   granted_via_task_id TEXT REFERENCES tasks(id)
 );
-CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, site_pattern, permission_type)
+-- Re-ordered index columns to (agent_type, permission_type, site_pattern)
+-- This allows SQLite to use exact-match index filtering on both agent_type and permission_type
+-- before performing in-memory wildcard/glob matching on site_pattern.
+CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
   WHERE revoked_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS approval_decisions (
