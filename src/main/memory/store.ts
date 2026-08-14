@@ -24,6 +24,17 @@ export function getDb(): Database.Database {
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
 
+  // Check if idx_grants_lookup needs column order migration
+  try {
+    const indexInfo = dbInstance.pragma("index_info('idx_grants_lookup')") as Array<{ seqno: number; cid: number; name: string }>;
+    // If index exists but second column (seqno 1) is not 'permission_type', drop it so CREATE INDEX IF NOT EXISTS recreates it with optimized layout
+    if (indexInfo && indexInfo.length >= 2 && indexInfo[1].name !== 'permission_type') {
+      dbInstance.exec("DROP INDEX IF EXISTS idx_grants_lookup");
+    }
+  } catch {
+    // Ignore error if table or index does not exist yet
+  }
+
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
   if (fs.existsSync(schemaPath)) {
@@ -62,6 +73,7 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, agent_type TEXT NOT NULL, site_pattern TEXT NOT NULL, permission_type TEXT NOT NULL,
         scope TEXT NOT NULL, granted_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER, granted_via_task_id TEXT
       );
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern) WHERE revoked_at IS NULL;
       CREATE TABLE IF NOT EXISTS approval_decisions (
         id TEXT PRIMARY KEY, plan_step_id TEXT NOT NULL, action_summary TEXT NOT NULL, decision TEXT NOT NULL,
         decided_at INTEGER NOT NULL, self_check_passed INTEGER NOT NULL, self_check_note TEXT
