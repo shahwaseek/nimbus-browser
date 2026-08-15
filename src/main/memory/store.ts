@@ -24,6 +24,19 @@ export function getDb(): Database.Database {
   dbInstance.pragma('journal_mode = WAL');
   dbInstance.pragma('foreign_keys = ON');
 
+  // Migrate indexes if existing database layout differs from optimized order
+  try {
+    const grantIndexInfo = dbInstance.prepare(`PRAGMA index_info('idx_grants_lookup')`).all() as { name: string }[];
+    if (grantIndexInfo.length > 0) {
+      const colNames = grantIndexInfo.map((info) => info.name);
+      if (colNames[1] !== 'permission_type') {
+        dbInstance.exec(`DROP INDEX IF EXISTS idx_grants_lookup;`);
+      }
+    }
+  } catch {
+    // Ignore error if table or index does not exist yet
+  }
+
   // Initialize schema
   const schemaPath = path.join(process.cwd(), 'src', 'main', 'memory', 'schema.sql');
   if (fs.existsSync(schemaPath)) {
@@ -62,6 +75,8 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, agent_type TEXT NOT NULL, site_pattern TEXT NOT NULL, permission_type TEXT NOT NULL,
         scope TEXT NOT NULL, granted_at INTEGER NOT NULL, expires_at INTEGER, revoked_at INTEGER, granted_via_task_id TEXT
       );
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+        WHERE revoked_at IS NULL;
       CREATE TABLE IF NOT EXISTS approval_decisions (
         id TEXT PRIMARY KEY, plan_step_id TEXT NOT NULL, action_summary TEXT NOT NULL, decision TEXT NOT NULL,
         decided_at INTEGER NOT NULL, self_check_passed INTEGER NOT NULL, self_check_note TEXT
@@ -85,6 +100,7 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, task_id TEXT, plan_step_id TEXT, route TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, latency_ms INTEGER, called_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
     `);
   }
 

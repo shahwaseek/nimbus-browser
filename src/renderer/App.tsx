@@ -13,7 +13,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     // Listen to tab updates from Electron main process
     if ((window as any).nimbus?.onTabsUpdated) {
-      const unsubscribe = (window as any).nimbus.onTabsUpdated((tabs) => {
+      const unsubscribe = (window as any).nimbus.onTabsUpdated((tabs: any) => {
         setTabs(tabs);
       });
       return unsubscribe;
@@ -23,7 +23,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     // Listen for human approval requests
     if ((window as any).nimbus?.onApprovalRequested) {
-      const unsubscribe = (window as any).nimbus.onApprovalRequested((req) => {
+      const unsubscribe = (window as any).nimbus.onApprovalRequested((req: any) => {
         setApprovalReq(req);
       });
       return unsubscribe;
