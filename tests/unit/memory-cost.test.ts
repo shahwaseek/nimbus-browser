@@ -64,4 +64,19 @@ describe('Phase 5: Memory System & LLM Cost Meter Guardrails', () => {
     expect(row.summary).toBe('Booking checkout flow has 3 steps');
     expect(row.relevance_score).toBe(1.0);
   });
+
+  it('Uses covering index idx_llm_calls_called_at for cost meter queries', () => {
+    const db = getDb();
+    const indexes = db.prepare(`PRAGMA index_list('llm_calls')`).all() as any[];
+    const calledAtIdx = indexes.find(i => i.name === 'idx_llm_calls_called_at');
+    expect(calledAtIdx).toBeDefined();
+
+    const info = db.prepare(`PRAGMA index_info('idx_llm_calls_called_at')`).all() as any[];
+    expect(info.map(i => i.name)).toEqual(['called_at', 'cost_usd']);
+
+    // Check query execution plan for monthly spend query
+    const plan = db.prepare(`EXPLAIN QUERY PLAN SELECT SUM(cost_usd) as total FROM llm_calls WHERE called_at >= ?`).all(0) as any[];
+    const planDetail = plan.map(p => p.detail || p.detail_text || '').join(' ');
+    expect(planDetail).toContain('idx_llm_calls_called_at');
+  });
 });
