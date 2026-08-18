@@ -88,5 +88,35 @@ export function getDb(): Database.Database {
     `);
   }
 
+  // Optimize indexes for performance & migrate index definitions on existing databases
+  // 1. idx_grants_lookup migration: ensure column order is (agent_type, permission_type, site_pattern)
+  try {
+    const indexInfo = dbInstance.pragma("index_info('idx_grants_lookup')") as { seqno: number; cid: number; name: string }[];
+    // If index exists and second column is site_pattern instead of permission_type, drop and recreate
+    if (indexInfo && indexInfo.length >= 2 && indexInfo[1]?.name === 'site_pattern') {
+      dbInstance.exec(`
+        DROP INDEX IF EXISTS idx_grants_lookup;
+        CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+          WHERE revoked_at IS NULL;
+      `);
+    } else if (!indexInfo || indexInfo.length === 0) {
+      dbInstance.exec(`
+        CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+          WHERE revoked_at IS NULL;
+      `);
+    }
+  } catch {
+    // Fallback index creation if pragma fails
+    dbInstance.exec(`
+      CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
+        WHERE revoked_at IS NULL;
+    `);
+  }
+
+  // 2. idx_llm_calls_called_at covering index for fast monthly cost sum aggregation
+  dbInstance.exec(`
+    CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
+  `);
+
   return dbInstance;
 }
