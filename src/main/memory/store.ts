@@ -85,7 +85,22 @@ export function getDb(): Database.Database {
         id TEXT PRIMARY KEY, task_id TEXT, plan_step_id TEXT, route TEXT NOT NULL, model TEXT NOT NULL,
         input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL NOT NULL DEFAULT 0, latency_ms INTEGER, called_at INTEGER NOT NULL
       );
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_task ON llm_calls(task_id);
+      CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
     `);
+  }
+
+  // Ensure idx_llm_calls_called_at index is present and covers (called_at, cost_usd) for existing databases
+  try {
+    const indexCols = dbInstance.prepare(`PRAGMA index_info('idx_llm_calls_called_at')`).all() as Array<{ name: string }>;
+    const colNames = indexCols.map(c => c.name);
+    if (!colNames.includes('cost_usd')) {
+      dbInstance.exec(`DROP INDEX IF EXISTS idx_llm_calls_called_at`);
+      dbInstance.exec(`CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd)`);
+    }
+  } catch {
+    // If index check fails or index does not exist, create index
+    dbInstance.exec(`CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd)`);
   }
 
   return dbInstance;
