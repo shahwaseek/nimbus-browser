@@ -100,7 +100,8 @@ CREATE TABLE IF NOT EXISTS permission_grants (
   revoked_at    INTEGER,
   granted_via_task_id TEXT REFERENCES tasks(id)
 );
-CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, site_pattern, permission_type)
+-- Re-ordered index columns to prioritize exact equality matches (agent_type, permission_type) before site_pattern filtering
+CREATE INDEX IF NOT EXISTS idx_grants_lookup ON permission_grants(agent_type, permission_type, site_pattern)
   WHERE revoked_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS approval_decisions (
@@ -186,3 +187,5 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   called_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_llm_calls_task ON llm_calls(task_id);
+-- Covering index for monthly cost spend calculation query: SELECT SUM(cost_usd) WHERE called_at >= ?
+CREATE INDEX IF NOT EXISTS idx_llm_calls_called_at ON llm_calls(called_at, cost_usd);
