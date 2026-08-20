@@ -1,0 +1,5 @@
+## 2025-05-18 - SQLite Column Order in Composite Indexes & Covered Aggregation
+
+**Learning:** SQLite composite indexes must order exact-match equality filtering columns (`agent_type`, `permission_type`) before wildcards or pattern-matching columns (`site_pattern`). Otherwise, queries filtering by equality cannot utilize index prefix scans for subsequent equality fields. Furthermore, adding covering indexes like `idx_llm_calls_called_at (called_at, cost_usd)` avoids full-table B-Tree table scans during aggregation queries (`SUM(cost_usd) WHERE called_at >= ?`), reducing cost cap checks from O(N) to O(log N). Note that in SQLite, `CREATE INDEX IF NOT EXISTS` will not update existing indexes; explicit index migration checks via `PRAGMA index_info` and `DROP INDEX IF EXISTS` are required.
+
+**Action:** When creating composite indexes in SQLite, place all exact-match equality columns first. Always check existing database index layouts with `PRAGMA index_info` during startup migration before executing `CREATE INDEX IF NOT EXISTS`.
