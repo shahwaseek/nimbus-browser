@@ -25,14 +25,22 @@ export const TabBar: React.FC = () => {
         <span>Nimbus</span>
       </div>
 
-      <div className="flex items-center space-x-1 flex-1 overflow-x-auto">
+      <div className="flex items-center space-x-1 flex-1 overflow-x-auto" role="tablist" aria-label="Browser Tabs">
         {tabs.map((tab) => {
           const isActive = tab.isActive;
           return (
             <div
               key={tab.id}
+              role="tab"
+              aria-selected={isActive}
+              tabIndex={0}
               onClick={() => handleActivate(tab.id)}
-              className={`group relative flex items-center h-8 max-w-[220px] min-w-[140px] px-3 rounded-t-md text-xs font-medium cursor-pointer transition-all duration-150 border-t border-x ${
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  handleActivate(tab.id);
+                }
+              }}
+              className={`group relative flex items-center h-8 max-w-[220px] min-w-[140px] px-3 rounded-t-md text-xs font-medium cursor-pointer transition-all duration-150 border-t border-x focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:outline-none ${
                 isActive
                   ? 'bg-slate-950 text-slate-100 border-slate-700/60 shadow-sm'
                   : 'bg-slate-900/40 text-slate-400 hover:text-slate-200 border-transparent hover:bg-slate-800/40'
@@ -48,9 +56,11 @@ export const TabBar: React.FC = () => {
               <span className="truncate flex-1">{tab.title || 'New Tab'}</span>
               <button
                 onClick={(e) => handleClose(e, tab.id)}
-                className={`ml-1.5 p-0.5 rounded hover:bg-slate-700/60 text-slate-400 hover:text-slate-100 opacity-0 group-hover:opacity-100 transition-opacity ${
+                className={`ml-1.5 p-0.5 rounded hover:bg-slate-700/60 text-slate-400 hover:text-slate-100 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:outline-none transition-opacity ${
                   isActive ? 'opacity-70' : ''
                 }`}
+                aria-label={`Close ${tab.title || 'New Tab'}`}
+                title={`Close ${tab.title || 'New Tab'}`}
               >
                 <X className="w-3 h-3" />
               </button>
@@ -60,8 +70,9 @@ export const TabBar: React.FC = () => {
 
         <button
           onClick={handleCreate}
-          className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 transition-colors"
+          className="p-1.5 rounded-md text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-indigo-500/60 focus-visible:outline-none transition-colors"
           title="New Tab"
+          aria-label="New Tab"
         >
           <Plus className="w-4 h-4" />
         </button>
